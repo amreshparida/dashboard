@@ -402,9 +402,7 @@
       <header>
         <div class="title">
           <h1>Customer / Outlet Master Requests Dashboard</h1>
-          <div class="subtitle">
-            Data auto-loads from a remote CSV file. Use filters to drive KPIs & charts, and hit reload anytime to refresh the latest data.
-          </div>
+
         </div>
 
         <div class="statusline">
@@ -757,7 +755,7 @@
 
       async function loadFromUrlExcel(url){
         const finalUrl = withCacheBust(url);
-        setLoadState("warn", "Loading…", "Fetching remote CSV…");
+        setLoadState("warn", "Loading…", "Fetching CSV…");
 
         const res = await fetch(finalUrl, { cache: "no-store" });
         if (!res.ok){
@@ -784,7 +782,7 @@
           });
         });
 
-        return { data, source: `Remote CSV` };
+        return { data, source: `CSV` };
       }
 
       // ---------- Filters ----------
@@ -1218,7 +1216,7 @@
 
       // ---------- Boot ----------
       bindEvents();
-      setLoadState("warn", "Loading…", "Fetching remote CSV…");
+      setLoadState("warn", "Loading…", "Fetching CSV…");
       loadAndRender(() => loadFromUrlExcel(DATA_URL));
     </script>
   </body>
