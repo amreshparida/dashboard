@@ -533,12 +533,14 @@
 
     <!-- CDNs (no bundler) -->
     <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
     
 
     <script>
       // ---------- Config ----------
-      const DATA_URL = "https://docs.google.com/spreadsheets/d/1qmfjKz6rOzgCC7PHNq-DicextN3bnLVIc9a9Eg2bY0w/export?format=csv";
+      const SHAREPOINT_BASE_URL = "https://daburkco-my.sharepoint.com/:x:/g/personal/nishi_samal_dabur_com/IQAZx_HMkPv9RqPquprwGD91AZdx6MQ3xI-Sr4t4TT2fols?e=klszeT";
+      const DATA_URL = SHAREPOINT_BASE_URL + (SHAREPOINT_BASE_URL.includes("?") ? "&" : "?") + "_ts=" + Date.now() + "&download=1";
 
       // ---------- Fixed columns ----------
       const COL = {
@@ -753,36 +755,24 @@
         return u + sep + "_ts=" + Date.now();
       }
 
-      async function loadFromUrlExcel(url){
-        const finalUrl = withCacheBust(url);
-        setLoadState("warn", "Loading…", "Fetching CSV…");
+      async function loadFromExcelUrl(url){
+        setLoadState("warn", "Loading…", "Fetching Excel…");
 
-        const res = await fetch(finalUrl, { cache: "no-store" });
+        const res = await fetch(url, { cache: "no-store" });
         if (!res.ok){
-          throw new Error(`Failed to fetch CSV (${res.status} ${res.statusText})`);
+          throw new Error(`Failed to fetch Excel (${res.status} ${res.statusText})`);
         }
 
-        const csvText = await res.text();
-        const data = await new Promise((resolve, reject) => {
-          Papa.parse(csvText, {
-            header: true,
-            skipEmptyLines: true,
-            dynamicTyping: false,
-            transformHeader: (h) => norm(h),
-            transform: (v) => norm(v ?? ""),
-            complete: (out) => {
-              if (out?.errors?.length){
-                // Keep going if there are minor issues; reject only if no rows.
-                const nonTrivial = out.errors.filter(e => e?.type !== "FieldMismatch" && e?.code !== "TooFewFields");
-                if (!out.data?.length) return reject(new Error(nonTrivial[0]?.message || out.errors[0]?.message || "CSV parse error"));
-              }
-              resolve(out.data || []);
-            },
-            error: (err) => reject(err),
-          });
-        });
+        const arrayBuffer = await res.arrayBuffer();
+        const workbook = XLSX.read(arrayBuffer, { type: "array" });
+        const firstSheetName = workbook.SheetNames[0];
+        const sheet = workbook.Sheets[firstSheetName];
+        const data = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+        return { data, source: "Excel (.xlsx)" };
+      }
 
-        return { data, source: `CSV` };
+      async function loadFromUrlExcel(url){
+        return loadFromExcelUrl(url);
       }
 
       // ---------- Filters ----------
@@ -1145,7 +1135,7 @@
 
         el.btnExport.addEventListener("click", () => exportFilteredCsv());
         el.btnReload.addEventListener("click", async () => {
-          await loadAndRender(() => loadFromUrlExcel(DATA_URL));
+          await loadAndRender(() => loadFromExcelUrl(DATA_URL));
         });
 
         window.addEventListener("resize", debounce(() => {
@@ -1217,7 +1207,7 @@
       // ---------- Boot ----------
       bindEvents();
       setLoadState("warn", "Loading…", "Fetching CSV…");
-      loadAndRender(() => loadFromUrlExcel(DATA_URL));
+      loadAndRender(() => loadFromExcelUrl(DATA_URL));
     </script>
   </body>
 </html>
